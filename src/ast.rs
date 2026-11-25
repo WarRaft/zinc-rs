@@ -134,6 +134,9 @@ pub struct FunctionSig {
 pub struct FunctionDecl {
     pub sig: FunctionSig,
     pub body: Option<Vec<Stmt>>,
+    /// An interface's method: what a struct without it gives back
+    /// (`method f() -> real = 0.0;`; `= null` for one returning nothing).
+    pub defaults: Option<Expr>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

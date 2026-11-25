@@ -364,7 +364,13 @@ impl Parser {
         line: usize,
     ) -> PResult<FunctionDecl> {
         let (params, returns) = self.signature()?;
+        // An interface's method: `= value;`, what it defaults to.
+        let mut defaults = None;
         let body = if self.eat(&TokenKind::Punct(Punct::Semicolon)) {
+            None
+        } else if self.eat(&TokenKind::Punct(Punct::Assign)) {
+            defaults = Some(self.expr()?);
+            self.expect(TokenKind::Punct(Punct::Semicolon))?;
             None
         } else {
             Some(self.block()?)
@@ -378,6 +384,7 @@ impl Parser {
                 line,
             },
             body,
+            defaults,
         })
     }
 
@@ -874,6 +881,20 @@ impl Parser {
                 let close = self.expect(TokenKind::Punct(Punct::RParen))?;
                 Ok(Expr::new(e.kind, tok.span().join(close.span())))
             }
+            // `static method G.onCast`: a static method as code (vJASS's
+            // `function G.onCast`).
+            TokenKind::Keyword(Kw::Static) if matches!(self.ts.nth_kind(1), TokenKind::Keyword(Kw::Method)) && matches!(self.ts.nth_kind(2), TokenKind::Ident(_)) => {
+                self.ts.advance();
+                self.ts.advance();
+                let mut name = self.ident()?;
+                let mut end = self.prev_span();
+                while self.eat(&TokenKind::Punct(Punct::Dot)) {
+                    name.push('.');
+                    name.push_str(&self.ident()?);
+                    end = self.prev_span();
+                }
+                Ok(Expr::new(ExprKind::FuncRef(name), tok.span().join(end)))
+            }
             // `method(...) { ... }`: an anonymous method; `static method`,
             // an anonymous function in disguise.
             TokenKind::Keyword(Kw::Method) | TokenKind::Keyword(Kw::Static)
@@ -885,7 +906,7 @@ impl Parser {
                 let (params, returns) = self.signature()?;
                 let body = self.block()?;
                 let end = self.prev_span();
-                let decl = FunctionDecl { sig: FunctionSig { modifiers: Modifiers { is_static, ..Modifiers::default() }, name: String::new(), params, returns, line: tok.line }, body: Some(body) };
+                let decl = FunctionDecl { sig: FunctionSig { modifiers: Modifiers { is_static, ..Modifiers::default() }, name: String::new(), params, returns, line: tok.line }, body: Some(body), defaults: None };
                 let kind = if is_static { ExprKind::AnonFunction(Box::new(decl)) } else { ExprKind::AnonMethod(Box::new(decl)) };
                 Ok(Expr::new(kind, tok.span().join(end)))
             }
@@ -904,6 +925,7 @@ impl Parser {
                             line: tok.line,
                         },
                         body: Some(body),
+                        defaults: None,
                     };
                     return Ok(Expr::new(
                         ExprKind::AnonFunction(Box::new(decl)),
