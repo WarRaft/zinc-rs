@@ -251,13 +251,30 @@ impl Parser {
                 self.ts.advance();
                 let name = self.ident()?;
                 self.expect(TokenKind::Keyword(Kw::Extends))?;
+                // A function type: `function(unit, integer) -> boolean`.
+                if self.eat(&TokenKind::Keyword(Kw::Function)) {
+                    self.expect(TokenKind::Punct(Punct::LParen))?;
+                    let mut params = Vec::new();
+                    while !self.check(&TokenKind::Punct(Punct::RParen)) {
+                        params.push(self.type_name()?);
+                        if !self.eat(&TokenKind::Punct(Punct::Comma)) {
+                            break;
+                        }
+                    }
+                    self.expect(TokenKind::Punct(Punct::RParen))?;
+                    let returns = if self.eat(&TokenKind::Punct(Punct::Arrow)) { Some(self.type_name()?) } else { None };
+                    self.expect(TokenKind::Punct(Punct::Semicolon))?;
+                    return Ok(vec![Member::TypeDef { modifiers, name, extends: "function".into(), size: None, space: None, function: Some((params, returns)), line }]);
+                }
                 let extends = self.type_name()?;
-                let size = if self.eat(&TokenKind::Punct(Punct::LBracket)) {
+                // A dynamic array: `integer[5]`, `real[6, 10000]`.
+                let (size, space) = if self.eat(&TokenKind::Punct(Punct::LBracket)) {
                     let size = self.expr()?;
+                    let space = if self.eat(&TokenKind::Punct(Punct::Comma)) { Some(self.expr()?) } else { None };
                     self.expect(TokenKind::Punct(Punct::RBracket))?;
-                    Some(size)
+                    (Some(size), space)
                 } else {
-                    None
+                    (None, None)
                 };
                 self.expect(TokenKind::Punct(Punct::Semicolon))?;
                 vec![Member::TypeDef {
@@ -265,6 +282,8 @@ impl Parser {
                     name,
                     extends,
                     size,
+                    space,
+                    function: None,
                     line,
                 }]
             }
@@ -386,11 +405,29 @@ impl Parser {
 
     fn struct_decl(&mut self, modifiers: Modifiers, line: usize) -> PResult<StructDecl> {
         self.expect(TokenKind::Keyword(Kw::Struct))?;
-        let name = self.ident()?;
-        let size = if self.eat(&TokenKind::Punct(Punct::LBracket)) {
+        // `struct[20000] C`: its index space, before its name.
+        let early = if self.eat(&TokenKind::Punct(Punct::LBracket)) {
             let size = self.expr()?;
             self.expect(TokenKind::Punct(Punct::RBracket))?;
             Some(size)
+        } else {
+            None
+        };
+        let name = self.ident()?;
+        // `struct Data[]`, `struct Data[10000]`: an array struct (Zinc has no
+        // `extends array`), of that index space.
+        let mut array = false;
+        let size = if early.is_some() {
+            early
+        } else if self.eat(&TokenKind::Punct(Punct::LBracket)) {
+            array = true;
+            if self.eat(&TokenKind::Punct(Punct::RBracket)) {
+                None
+            } else {
+                let size = self.expr()?;
+                self.expect(TokenKind::Punct(Punct::RBracket))?;
+                Some(size)
+            }
         } else {
             None
         };
@@ -407,6 +444,7 @@ impl Parser {
             modifiers,
             name,
             size,
+            array,
             extends,
             members,
             line,
@@ -415,6 +453,14 @@ impl Parser {
 
     /// `Name { members }` of an interface or module (keyword already eaten).
     fn type_body(&mut self, modifiers: Modifiers, line: usize) -> PResult<TypeBody> {
+        // `interface[30000] D`: its index space, before its name.
+        let size = if self.eat(&TokenKind::Punct(Punct::LBracket)) {
+            let size = self.expr()?;
+            self.expect(TokenKind::Punct(Punct::RBracket))?;
+            Some(size)
+        } else {
+            None
+        };
         let name = self.ident()?;
         self.expect(TokenKind::Punct(Punct::LBrace))?;
         let mut members = Vec::new();
@@ -423,6 +469,7 @@ impl Parser {
         Ok(TypeBody {
             modifiers,
             name,
+            size,
             members,
             line,
         })
@@ -670,7 +717,12 @@ impl Parser {
                 ));
             }
         };
-        self.expect(TokenKind::Punct(Punct::Semicolon))?;
+        // `x = function() { ... }`: the anonymous function's `}` may end it
+        // (as JassHelper's manual writes it).
+        let anon_last = matches!(&stmt, Stmt::Assign { value, .. } if matches!(value.kind, ExprKind::AnonFunction(_) | ExprKind::AnonMethod(_)));
+        if !(anon_last && !self.check(&TokenKind::Punct(Punct::Semicolon))) {
+            self.expect(TokenKind::Punct(Punct::Semicolon))?;
+        }
         Ok(stmt)
     }
 
@@ -821,6 +873,21 @@ impl Parser {
                 let e = self.expr()?;
                 let close = self.expect(TokenKind::Punct(Punct::RParen))?;
                 Ok(Expr::new(e.kind, tok.span().join(close.span())))
+            }
+            // `method(...) { ... }`: an anonymous method; `static method`,
+            // an anonymous function in disguise.
+            TokenKind::Keyword(Kw::Method) | TokenKind::Keyword(Kw::Static)
+                if matches!(self.ts.nth_kind(1), TokenKind::Punct(Punct::LParen))
+                    || (matches!(self.peek_kind(), TokenKind::Keyword(Kw::Static)) && matches!(self.ts.nth_kind(1), TokenKind::Keyword(Kw::Method)) && matches!(self.ts.nth_kind(2), TokenKind::Punct(Punct::LParen))) =>
+            {
+                let is_static = self.eat(&TokenKind::Keyword(Kw::Static));
+                self.expect(TokenKind::Keyword(Kw::Method))?;
+                let (params, returns) = self.signature()?;
+                let body = self.block()?;
+                let end = self.prev_span();
+                let decl = FunctionDecl { sig: FunctionSig { modifiers: Modifiers { is_static, ..Modifiers::default() }, name: String::new(), params, returns, line: tok.line }, body: Some(body) };
+                let kind = if is_static { ExprKind::AnonFunction(Box::new(decl)) } else { ExprKind::AnonMethod(Box::new(decl)) };
+                Ok(Expr::new(kind, tok.span().join(end)))
             }
             TokenKind::Keyword(Kw::Function) => {
                 self.ts.advance();

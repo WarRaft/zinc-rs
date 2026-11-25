@@ -142,7 +142,7 @@ fn in_exprs(exprs: Vec<&Expr>, q: Q) -> Option<AstRef<'_>> {
 
 fn in_expr(e: &Expr, q: Q) -> Option<AstRef<'_>> {
     let child = match &e.kind {
-        ExprKind::AnonFunction(f) => in_function(f, q),
+        ExprKind::AnonFunction(f) | ExprKind::AnonMethod(f) => in_function(f, q),
         _ => in_exprs(e.children(), q),
     };
     child.or_else(|| q.hit(AstRef::Expr(e)))

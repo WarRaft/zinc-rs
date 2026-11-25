@@ -66,7 +66,13 @@ pub enum Member {
         modifiers: Modifiers,
         name: String,
         extends: String,
+        /// A dynamic array's size (`extends integer[5]`).
         size: Option<Expr>,
+        /// Its storage space (`real[6, 10000]`).
+        space: Option<Expr>,
+        /// A function type (`extends function(unit, integer) -> boolean`):
+        /// what it takes, what it returns; `extends` is `function`.
+        function: Option<(Vec<String>, Option<String>)>,
         line: usize,
     },
 }
@@ -134,8 +140,12 @@ pub struct FunctionDecl {
 pub struct StructDecl {
     pub modifiers: Modifiers,
     pub name: String,
-    /// `struct Data[8190]`: the instance limit.
+    /// Its index space: `struct[20000] Data` (a struct), or an array
+    /// struct's (`struct Data[10000]`).
     pub size: Option<Expr>,
+    /// An array struct (vJASS's `extends array`): `struct Data[]`,
+    /// `struct Data[10000]`, brackets after its name.
+    pub array: bool,
     pub extends: Option<String>,
     pub members: Vec<StructMember>,
     pub line: usize,
@@ -146,6 +156,8 @@ pub struct StructDecl {
 pub struct TypeBody {
     pub modifiers: Modifiers,
     pub name: String,
+    /// An interface's index space (`interface[30000] D`).
+    pub size: Option<Expr>,
     pub members: Vec<StructMember>,
     pub line: usize,
 }
@@ -295,6 +307,9 @@ pub enum ExprKind {
     FuncRef(String),
     /// `function(params) -> type { ... }`: an anonymous function.
     AnonFunction(Box<FunctionDecl>),
+    /// `method(...) { ... }` in a struct or module: a method of it (taking
+    /// `this`), given as a function pointer.
+    AnonMethod(Box<FunctionDecl>),
     Unary(UnaryOp, Box<Expr>),
     Binary(Box<Expr>, BinOp, Box<Expr>),
 }
@@ -403,7 +418,8 @@ impl Expr {
             | ExprKind::ThisType
             | ExprKind::Var(_)
             | ExprKind::FuncRef(_)
-            | ExprKind::AnonFunction(_) => Vec::new(),
+            | ExprKind::AnonFunction(_)
+            | ExprKind::AnonMethod(_) => Vec::new(),
         }
     }
 

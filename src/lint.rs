@@ -329,7 +329,7 @@ fn collect_used_in_expr<'a>(e: &'a Expr, used: &mut HashSet<&'a str>) {
 
 fn collect_anon_functions_in<'a>(exprs: Vec<&'a Expr>, out: &mut Vec<&'a FunctionDecl>) {
     for e in exprs {
-        if let ExprKind::AnonFunction(f) = &e.kind {
+        if let ExprKind::AnonFunction(f) | ExprKind::AnonMethod(f) = &e.kind {
             out.push(f);
         }
         collect_anon_functions_in(e.children(), out);

@@ -102,6 +102,7 @@ fn member_node(m: &Member) -> Node {
             extends,
             size,
             line,
+            ..
         } => Node::with_children(
             format!(
                 "Type {}{name} extends {extends} (line {line})",
@@ -311,8 +312,9 @@ fn expr_node(e: &Expr) -> Node {
             Node::with_children(label, children).tag("expr", span)
         }
         ExprKind::FuncRef(name) => Node::leaf(format!("FuncRef {name}")).tag("expr", span),
-        ExprKind::AnonFunction(f) => {
-            let mut node = function_node("AnonFunction", f);
+        ExprKind::AnonFunction(f) | ExprKind::AnonMethod(f) => {
+            let label = if matches!(e.kind, ExprKind::AnonMethod(_)) { "AnonMethod" } else { "AnonFunction" };
+            let mut node = function_node(label, f);
             node.span = span;
             node
         }
