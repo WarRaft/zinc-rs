@@ -614,7 +614,24 @@ impl Parser {
                 );
                 return Ok(());
             }
-            _ => self.simple_stmt(line)?,
+            _ => {
+                // `a = 1, b = 2;`: several, one after the other (JassHelper
+                // 0.A.2.A).
+                loop {
+                    out.push(self.simple_part(line)?);
+                    if !self.eat(&TokenKind::Punct(Punct::Comma)) {
+                        break;
+                    }
+                }
+                let last = out.last().expect("one at least");
+                // `x = function() { ... }`: the anonymous function's `}` may
+                // end it (as JassHelper's manual writes it).
+                let anon_last = matches!(last, Stmt::Assign { value, .. } if matches!(value.kind, ExprKind::AnonFunction(_) | ExprKind::AnonMethod(_)));
+                if !(anon_last && !self.check(&TokenKind::Punct(Punct::Semicolon))) {
+                    self.expect(TokenKind::Punct(Punct::Semicolon))?;
+                }
+                return Ok(());
+            }
         };
         out.push(stmt);
         Ok(())
@@ -684,8 +701,9 @@ impl Parser {
         })
     }
 
-    /// An assignment (`target op= value;`) or a call statement (`f();`).
-    fn simple_stmt(&mut self, line: usize) -> PResult<Stmt> {
+    /// An assignment (`target op= value`) or a call (`f()`), without the
+    /// `;` (one of several: `a = 1, b = 2;`).
+    fn simple_part(&mut self, line: usize) -> PResult<Stmt> {
         let start = self.ts.peek().clone();
         let target = self.expr()?;
         let op = match self.peek_kind() {
@@ -724,12 +742,6 @@ impl Parser {
                 ));
             }
         };
-        // `x = function() { ... }`: the anonymous function's `}` may end it
-        // (as JassHelper's manual writes it).
-        let anon_last = matches!(&stmt, Stmt::Assign { value, .. } if matches!(value.kind, ExprKind::AnonFunction(_) | ExprKind::AnonMethod(_)));
-        if !(anon_last && !self.check(&TokenKind::Punct(Punct::Semicolon))) {
-            self.expect(TokenKind::Punct(Punct::Semicolon))?;
-        }
         Ok(stmt)
     }
 

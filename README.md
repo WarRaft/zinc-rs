@@ -193,7 +193,7 @@ directly or with a `private { }` group. `this` is the current instance and
 
 | statement   | syntax                                                                        |
 |-------------|-------------------------------------------------------------------------------|
-| assignment  | `x = e;` `a[i] = e;` `obj.f = e;` and `+= -= *= /=`                            |
+| assignment  | `x = e;` `a[i] = e;` `obj.f = e;` and `+= -= *= /=`; several with commas: `u = null, uu = null;` (calls too) |
 | call        | `Foo(args);` `obj.method(args);` `Struct.staticMethod(args);`                  |
 | if          | `if (cond) stmt-or-block [else stmt-or-block]`; `else if (...)` chains           |
 | static if   | `static if (CONSTANT_BOOL) { }`: compile-time; the dead branch is dropped       |

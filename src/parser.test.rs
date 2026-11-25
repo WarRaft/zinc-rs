@@ -250,3 +250,13 @@ fn reads_statements_outside_functions_in_full() {
     assert!(matches!(&prog.stmts[2], Stmt::If { is_static: true, .. }));
     assert_eq!(prog.libraries.len(), 1);
 }
+
+#[test]
+fn assignments_separated_by_commas() {
+    let p = crate::parse("library L {\n    function F() {\n        unit u = null, uu = null;\n        u = null, uu = null;\n        x += 1, y = x, F();\n    }\n}\n").unwrap();
+    let crate::ast::Member::Function(f) = &p.libraries[0].members[0] else { panic!("{:?}", p.libraries[0].members) };
+    // Two locals, two assignments, then two and a call.
+    let body = f.body.as_ref().unwrap();
+    assert_eq!(body.len(), 7, "{body:?}");
+    assert!(matches!(body[6], crate::ast::Stmt::Expr { .. }));
+}
