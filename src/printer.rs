@@ -267,6 +267,15 @@ fn stmt_node(s: &Stmt) -> Node {
                 stmts_container("Body", line, body),
             ],
         ),
+        Stmt::ForC { init, cond, step, body, .. } => (
+            format!("For (line {line})"),
+            vec![
+                stmts_container("Init", line, init),
+                container("Condition", line, vec![expr_node(cond)]),
+                stmts_container("Step", line, step),
+                stmts_container("Body", line, body),
+            ],
+        ),
         Stmt::Break { .. } => (format!("Break (line {line})"), Vec::new()),
         Stmt::Return { value, .. } => (
             format!("Return (line {line})"),

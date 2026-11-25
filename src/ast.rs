@@ -225,6 +225,16 @@ pub enum Stmt {
         body: Vec<Stmt>,
         line: usize,
     },
+    /// `for (init; cond; step) body` (JassHelper 0.A.2.7; commas between
+    /// several since 0.A.2.A: `for (x = 0, y = 0; x < 10; x += 1, y += x)`):
+    /// `init` once, then while `cond` holds, `body` then `step`.
+    ForC {
+        init: Vec<Stmt>,
+        cond: Expr,
+        step: Vec<Stmt>,
+        body: Vec<Stmt>,
+        line: usize,
+    },
     Break {
         line: usize,
     },
@@ -253,6 +263,7 @@ impl Stmt {
             | Stmt::While { line, .. }
             | Stmt::DoWhile { line, .. }
             | Stmt::For { line, .. }
+            | Stmt::ForC { line, .. }
             | Stmt::Break { line }
             | Stmt::Return { line, .. }
             | Stmt::Debug { line, .. }
@@ -359,6 +370,7 @@ impl Stmt {
                 vec![cond]
             }
             Stmt::For { start, end, .. } => vec![start, end],
+            Stmt::ForC { cond, .. } => vec![cond],
             Stmt::Return { value, .. } => value.iter().collect(),
             Stmt::Break { .. } | Stmt::Debug { .. } | Stmt::Block { .. } => Vec::new(),
         }
@@ -381,6 +393,7 @@ impl Stmt {
             | Stmt::For { body, .. }
             | Stmt::Debug { body, .. }
             | Stmt::Block { body, .. } => vec![body],
+            Stmt::ForC { init, step, body, .. } => vec![init, body, step],
             Stmt::Local(_)
             | Stmt::Assign { .. }
             | Stmt::Expr { .. }

@@ -200,6 +200,7 @@ directly or with a `private { }` group. `this` is the current instance and
 | while       | `while (cond) stmt-or-block`                                                    |
 | do-while    | `do { } while (cond);`                                                          |
 | for         | `for (0 <= i < n) { }` counts up, `for (n > i >= 0) { }` counts down            |
+| for (C)     | `for (x = 0, y = 0; x < n; x += 1, y += x) { }`: with a `;` in its parentheses, C's: assignments (or calls) once, then while the condition holds the body, then the steps (`Stmt::ForC`; JassHelper 0.A.2.7, commas 0.A.2.A) |
 | break       | `break;`: leaves the innermost loop                                             |
 | return      | `return;` / `return expr;`                                                      |
 | debug       | `debug stmt` / `debug { }`: only compiled in debug mode                         |

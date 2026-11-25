@@ -668,6 +668,43 @@ impl Parser {
         let line = self.line();
         self.expect(TokenKind::Keyword(Kw::For))?;
         let open = self.expect(TokenKind::Punct(Punct::LParen))?;
+        // `for (init; cond; step)`: a `;` inside its parentheses.
+        let mut depth = 0usize;
+        let mut c_like = false;
+        for i in 0.. {
+            match self.ts.nth_kind(i) {
+                TokenKind::Punct(Punct::LParen) => depth += 1,
+                TokenKind::Punct(Punct::RParen) if depth == 0 => break,
+                TokenKind::Punct(Punct::RParen) => depth -= 1,
+                TokenKind::Punct(Punct::Semicolon) if depth == 0 => {
+                    c_like = true;
+                    break;
+                }
+                TokenKind::Eof | TokenKind::Punct(Punct::LBrace | Punct::RBrace) => break,
+                _ => {}
+            }
+        }
+        if c_like {
+            let parts = |p: &mut Self, end: Punct| -> PResult<Vec<Stmt>> {
+                let mut out = Vec::new();
+                if !p.check(&TokenKind::Punct(end)) {
+                    loop {
+                        out.push(p.simple_part(line)?);
+                        if !p.eat(&TokenKind::Punct(Punct::Comma)) {
+                            break;
+                        }
+                    }
+                }
+                p.expect(TokenKind::Punct(end))?;
+                Ok(out)
+            };
+            let init = parts(self, Punct::Semicolon)?;
+            let cond = self.expr()?;
+            self.expect(TokenKind::Punct(Punct::Semicolon))?;
+            let step = parts(self, Punct::RParen)?;
+            let body = self.body()?;
+            return Ok(Stmt::ForC { init, cond, step, body, line });
+        }
         let header = self.expr()?;
         self.expect(TokenKind::Punct(Punct::RParen))?;
         let malformed = || {

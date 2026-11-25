@@ -260,3 +260,19 @@ fn assignments_separated_by_commas() {
     assert_eq!(body.len(), 7, "{body:?}");
     assert!(matches!(body[6], crate::ast::Stmt::Expr { .. }));
 }
+
+#[test]
+fn for_as_c_writes_it() {
+    let p = crate::parse("library L {\n    function F() {\n        integer x, y, z;\n        for (x = 0, y = 0, z = 0; x <= 10 && y <= 10; x += 1, y += x, F()) { z = z + 1; }\n        for (; x < 20;) x += 1;\n        for (0 <= x < 10) { y = x; }\n    }\n}\n").unwrap();
+    let crate::ast::Member::Function(f) = &p.libraries[0].members[0] else { panic!() };
+    let body = f.body.as_ref().unwrap();
+    // Three locals first.
+    let crate::ast::Stmt::ForC { init, step, body: b, .. } = &body[3] else { panic!("{:?}", body[3]) };
+    assert_eq!((init.len(), step.len(), b.len()), (3, 3, 1));
+    assert!(matches!(step[2], crate::ast::Stmt::Expr { .. }));
+    // Nothing before or after: none.
+    let crate::ast::Stmt::ForC { init, step, .. } = &body[4] else { panic!("{:?}", body[4]) };
+    assert!(init.is_empty() && step.is_empty());
+    // The range form as it was.
+    assert!(matches!(body[5], crate::ast::Stmt::For { .. }));
+}

@@ -92,7 +92,7 @@ fn top_level_stmt_message(s: &Stmt) -> String {
         Stmt::If { .. } => "'if' statement",
         Stmt::While { .. } => "'while' loop",
         Stmt::DoWhile { .. } => "'do ... while' loop",
-        Stmt::For { .. } => "'for' loop",
+        Stmt::For { .. } | Stmt::ForC { .. } => "'for' loop",
         Stmt::Break { .. } => "'break'",
         Stmt::Return { .. } => "'return'",
         Stmt::Debug { .. } => "'debug' statement",
@@ -264,7 +264,7 @@ fn check_stmts<'a>(
         }
         let is_loop = matches!(
             s,
-            Stmt::While { .. } | Stmt::DoWhile { .. } | Stmt::For { .. }
+            Stmt::While { .. } | Stmt::DoWhile { .. } | Stmt::For { .. } | Stmt::ForC { .. }
         );
         for body in s.bodies() {
             check_stmts(body, in_loop || is_loop, diags, functions);
@@ -277,7 +277,7 @@ fn check_stmts<'a>(
 fn exits_loop(body: &[Stmt]) -> bool {
     body.iter().any(|s| match s {
         Stmt::Break { .. } | Stmt::Return { .. } => true,
-        Stmt::While { body, .. } | Stmt::DoWhile { body, .. } | Stmt::For { body, .. } => {
+        Stmt::While { body, .. } | Stmt::DoWhile { body, .. } | Stmt::For { body, .. } | Stmt::ForC { body, .. } => {
             contains_return(body)
         }
         _ => s.bodies().into_iter().any(exits_loop),
