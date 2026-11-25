@@ -1,11 +1,20 @@
 use crate::token::{ZINC_KEYWORDS, Token};
-use parser_rs::{LexSpec, ParseError, Punct};
+use parser_rs::{LexSpec, NumberSpec, ParseError, Punct};
 
 /// Zinc's lexical rules for the shared [`parser_rs::lexer`]: `//` and
 /// `/* */` comments (so `//! zinc` markers are just comments), rawcodes,
 /// and a C-like operator set.
 pub const SPEC: LexSpec = LexSpec {
     keywords: ZINC_KEYWORDS,
+    // Literals as JASS's (JassHelper passes them through): `.5`, `270.`,
+    // `$1F`, `017`.
+    numbers: NumberSpec {
+        leading_dot: true,
+        trailing_dot: true,
+        leading_zero_octal: true,
+        dollar_hex: true,
+        ..LexSpec::BASE.numbers
+    },
     line_comment: "//",
     block_comment: Some(("/*", "*/")),
     rawcodes: true,

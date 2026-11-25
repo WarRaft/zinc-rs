@@ -46,7 +46,7 @@ library Example { ... }
 | blocks       | `{ ... }`                                                                    |
 | comments     | `// line` and `/* block */` (multi-line)                                     |
 | identifiers  | as in JASS: letters, digits, `_`                                             |
-| literals     | as in JASS: `42`, `0x1F`, `1.5`, `'hfoo'`, `"str\n"`, `true`, `false`, `null` |
+| literals     | as in JASS: `42`, `0x1F`, `$1F`, `017`, `1.5`, `.5`, `270.`, `'hfoo'`, `"str\n"`, `true`, `false`, `null` |
 
 **Keywords:** `library requires needs uses optional private public static
 constant readonly delegate stub function method operator struct interface

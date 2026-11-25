@@ -94,3 +94,13 @@ fn reports_unterminated_block_comment() {
     let err = Lexer::tokenize("x /* never").unwrap_err();
     assert!(err.message.contains("unterminated block comment"));
 }
+
+#[test]
+fn reals_as_jass_writes_them() {
+    let k = kinds("x = .5 + 270. + 1.5 + $1F + 017;");
+    let reals = k.iter().filter(|t| matches!(t, TokenKind::Real(_))).count();
+    let ints = k.iter().filter(|t| matches!(t, TokenKind::Int(_))).count();
+    assert_eq!((reals, ints), (3, 2), "{k:?}");
+    // A member's dot stays one: `a.b` is a name, a dot, a name.
+    assert_eq!(kinds("a.b")[1], TokenKind::Punct(Punct::Dot));
+}
