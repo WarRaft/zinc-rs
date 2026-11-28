@@ -307,6 +307,17 @@ embedded in vJASS doesn't collide with the host file's functions (the
 returned next number continues the host's count). Primitives and the
 `array` of `extends array` aren't symbols.
 
+## Formatting
+
+`format::format(src, unit, lines)`: each line moved left or right to its
+level, never a line added, removed or joined, by the shared `{ }` engine
+(`parser_rs::format::braces`; see the
+[`parser-rs` README](../parser-rs/README.md#13-formatting-only-moves-lines)):
+a level per bracket, `}` where its block opened, a statement going on
+(`if (x)` and its statement on the next line) one deeper.
+`format::indents_at` formats a `//! zinc` block inside vJASS at its
+directives' level.
+
 ## CLI
 
 ```sh
