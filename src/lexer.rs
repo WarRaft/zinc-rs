@@ -13,6 +13,7 @@ pub const SPEC: LexSpec = LexSpec {
         trailing_dot: true,
         leading_zero_octal: true,
         dollar_hex: true,
+        wrapping_ints: true,
         ..LexSpec::BASE.numbers
     },
     line_comment: "//",
