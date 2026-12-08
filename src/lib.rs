@@ -5,6 +5,7 @@
 //! HTML viewer) comes from the shared `parser-rs` crate.
 
 pub mod ast;
+pub mod fix;
 pub mod format;
 pub mod html;
 pub mod lexer;

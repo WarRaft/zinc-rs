@@ -50,6 +50,10 @@ Also the parser of Zinc embedded in vJASS `.j` files.
   (x)` with its statement on the next line) one deeper; `indents_at`
   formats a `//! zinc` block at its directives' level.
 
+## Quick fixes
+
+`fix::actions(src, from, to)`: the editor's light bulb, `parser_rs::quickfix`'s with this crate's tree and lint: an empty `else`, an unused local, `private`/`public` outside a library whose value is a literal or a name, removed with its line.
+
 ## Status
 
 Not yet: `$1F` hex, `1.` / `.5` reals (same as jass-rs).
