@@ -14,8 +14,9 @@ pub fn blocks(src: &str) -> Vec<Block> {
 
 /// What a line broken after line `line` of `src` closes: a `{` there
 /// left open gets its `}` ([`parser_rs::blocks::to_close`]).
-pub fn close_after(src: &str, line: usize) -> Option<Close> {
-    let closer = parser_rs::blocks::to_close(&blocks(src), line)?.closer;
+/// `blocks` are the file's ([`blocks`], worked out once a version).
+pub fn close_after(blocks: &[Block], line: usize) -> Option<Close> {
+    let closer = parser_rs::blocks::to_close(blocks, line)?.closer;
     Some(Close { closer: Some(closer), insert: None })
 }
 
