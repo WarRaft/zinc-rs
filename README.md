@@ -58,6 +58,14 @@ Also the parser of Zinc embedded in vJASS `.j` files.
 
 Not yet: `$1F` hex, `1.` / `.5` reals (same as jass-rs).
 
+
+## Blocks
+
+`blocks::blocks(src)`: Zinc's blocks (`parser_rs::blocks::Block`) by its
+tokens, its `{ }`: the editor's folds and declarations' ends come from
+them. `blocks::close_after(src, line)`: what a line broken after `line`
+closes (a `{` left open: its `}`).
+
 ## Reference: language summary
 
 - Statements end with `;`, blocks `{ }`, comments `//` `/* */`; literals

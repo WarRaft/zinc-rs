@@ -4,6 +4,7 @@
 //! cursor, literal scanners, token stream, diagnostics, tree renderers, the
 //! HTML viewer) comes from the shared `parser-rs` crate.
 
+pub mod blocks;
 pub mod ast;
 pub mod fix;
 pub mod format;
