@@ -78,12 +78,13 @@ impl Parser {
         self.ident()
     }
 
-    /// Whether the next tokens start a variable declaration (`type name`).
+    /// Whether the next tokens start a variable declaration (`type name`;
+    /// `thistype this` too: JassHelper's grammar has no such keywords).
     fn at_var_decl(&self) -> bool {
         matches!(
             self.peek_kind(),
             TokenKind::Ident(_) | TokenKind::Keyword(Kw::ThisType)
-        ) && matches!(self.ts.nth_kind(1), TokenKind::Ident(_))
+        ) && matches!(self.ts.nth_kind(1), TokenKind::Ident(_) | TokenKind::Keyword(Kw::This))
     }
 
     // ----- declarations -------------------------------------------------
@@ -488,7 +489,7 @@ impl Parser {
         let mut decls = Vec::new();
         loop {
             let decl_line = if decls.is_empty() { line } else { self.line() };
-            let name = self.ident()?;
+            let name = if self.eat(&TokenKind::Keyword(Kw::This)) { "this".to_string() } else { self.ident()? };
             let mut dims = Vec::new();
             while self.eat(&TokenKind::Punct(Punct::LBracket)) {
                 if self.eat(&TokenKind::Punct(Punct::RBracket)) {
@@ -755,7 +756,7 @@ impl Parser {
             Some(op) => {
                 if !matches!(
                     target.kind,
-                    ExprKind::Var(_) | ExprKind::Member(..) | ExprKind::Index(..)
+                    ExprKind::Var(_) | ExprKind::This | ExprKind::Member(..) | ExprKind::Index(..)
                 ) {
                     return Err(ParseError::at_token(
                         "invalid assignment target",

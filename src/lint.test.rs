@@ -132,3 +132,17 @@ fn an_empty_else_is_marked_from_else_and_its_fix_deletes_it() {
     assert_eq!(edit.span, Span::new(2, 22, 4, 6));
     assert_eq!(edit.text, "");
 }
+
+/// A static method's local `this` is read by the keyword, and by a member
+/// named bare (it's whose member it is).
+#[test]
+fn a_local_this_read_by_its_keyword_or_a_bare_member_is_used() {
+    let unused = |body: &str| {
+        let d = lint_src(&format!("library L {{ struct S {{ integer x; method go() {{}} static method make() {{ thistype this = allocate(); {body} }} }} }}"));
+        has(&d, Level::Warning, "unused local variable 'this'")
+    };
+    for body in ["this.x = 1;", "x = 1;", "go();", "BJDebugMsg(I2S(this));"] {
+        assert!(!unused(body), "{body}");
+    }
+    assert!(unused(""));
+}

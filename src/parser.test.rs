@@ -276,3 +276,12 @@ fn for_as_c_writes_it() {
     // The range form as it was.
     assert!(matches!(body[5], crate::ast::Stmt::For { .. }));
 }
+
+/// `this` is a name to JassHelper's grammar: a static method's local, set
+/// as any other.
+#[test]
+fn this_is_declared_and_set() {
+    let p = Parser::parse_str("library L { struct S { static method make() -> thistype { thistype this = allocate(); this = 1; return this; } } }").expect("parses");
+    let text = format!("{p:?}");
+    assert!(text.contains("name: \"this\""), "{text}");
+}

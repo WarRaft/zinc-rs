@@ -173,6 +173,16 @@ fn check_function<'a>(
     let mut used = HashSet::new();
     collect_used_vars(body, &mut used);
 
+    // A static method's local `this` is read by a member named bare too:
+    // any name not the function's own may be one (a parent's, a module's).
+    if locals.iter().any(|l| l.name == "this") {
+        let mut names = HashSet::new();
+        collect_bare_names(body, &mut names);
+        if names.iter().any(|n| !seen.contains_key(n) && !locals.iter().any(|l| l.name == *n)) {
+            used.insert("this");
+        }
+    }
+
     for local in locals {
         if let Some(&first) = seen.get(local.name.as_str()) {
             diags.push(Diagnostic::error(rule::DUPLICATE_DECLARATION, 
@@ -301,7 +311,7 @@ fn collect_used_vars<'a>(stmts: &'a [Stmt], used: &mut HashSet<&'a str>) {
                 value,
                 ..
             } => {
-                if !matches!(target.kind, ExprKind::Var(_)) {
+                if !matches!(target.kind, ExprKind::Var(_) | ExprKind::This) {
                     collect_used_in_expr(target, used);
                 }
                 collect_used_in_expr(value, used);
@@ -318,9 +328,30 @@ fn collect_used_vars<'a>(stmts: &'a [Stmt], used: &mut HashSet<&'a str>) {
     }
 }
 
+/// Every name written bare: a variable, read or set, a function called.
+fn collect_bare_names<'a>(stmts: &'a [Stmt], out: &mut HashSet<&'a str>) {
+    fn expr<'a>(e: &'a Expr, out: &mut HashSet<&'a str>) {
+        if let ExprKind::Var(n) = &e.kind {
+            out.insert(n);
+        }
+        e.children().into_iter().for_each(|c| expr(c, out));
+    }
+    for s in stmts {
+        // What `this` itself is made of (`allocate()`) doesn't read it.
+        if matches!(s, Stmt::Local(d) if d.name == "this") {
+            continue;
+        }
+        s.exprs().into_iter().for_each(|e| expr(e, out));
+        s.bodies().into_iter().for_each(|b| collect_bare_names(b, out));
+    }
+}
+
 fn collect_used_in_expr<'a>(e: &'a Expr, used: &mut HashSet<&'a str>) {
     if let ExprKind::Var(name) = &e.kind {
         used.insert(name);
+    }
+    if matches!(e.kind, ExprKind::This) {
+        used.insert("this");
     }
     for child in e.children() {
         collect_used_in_expr(child, used);
