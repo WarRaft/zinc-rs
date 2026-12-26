@@ -19,7 +19,7 @@ Also the parser of Zinc embedded in vJASS `.j` files.
   ([../JassHelper-manual](../JassHelper-manual); check it before lowering
   a feature). Zinc keeps vJASS semantics and compiles to JASS, so JASS's
   types, natives and limits apply.
-- **Lint config:** [wc3-rs README](../wc3-rs/README.md#lint).
+- **Lint config:** [wc3-rs README](../wc3-rs/docs/lint.md).
 
 ## Rules
 
